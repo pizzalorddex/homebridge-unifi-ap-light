@@ -61,6 +61,12 @@ export class UnifiAuthError extends Error {
 	}
 }
 
+export class UnifiSiteLedUnavailableError extends UnifiApiError {
+	constructor() {
+		super('Site LED setting is unavailable.')
+	}
+}
+
 export class UnifiConfigError extends Error {
 	constructor(message: string, public cause?: unknown) {
 		super(message)

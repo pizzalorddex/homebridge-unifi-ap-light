@@ -5,10 +5,12 @@ import https from 'https'
 import { readFileSync } from 'node:fs'
 import { parse as parseCookie } from 'cookie'
 import { UnifiApiHelper, UnifiApiType } from '../api/unifiApiHelper.js'
-import { UnifiSite, UnifiApiError, UnifiAuthError, UnifiNetworkError } from '../models/unifiTypes.js'
+import { UnifiSite, UnifiApiError, UnifiAuthError, UnifiNetworkError, UnifiSiteLedUnavailableError } from '../models/unifiTypes.js'
 import { errorHandler } from './errorHandler.js'
+import { isUnifiApiResponse } from '../unifi.js'
 
 const CONTROLLER_REQUEST_TIMEOUT_MS = 15_000
+const SITE_LED_CACHE_MS = 30_000
 
 /** Maintains an authenticated session with a UniFi controller. */
 export class SessionManager {
@@ -19,7 +21,8 @@ export class SessionManager {
 	private log: Logger
 	private siteMap: Map<string, string> = new Map()
 	private apiHelper: UnifiApiHelper
-	private siteLedStates = new Map<string, { value: boolean; expires: number }>()
+	private siteLedStates = new Map<string, { value: boolean | undefined; expires: number }>()
+	private siteLedRequests = new Map<string, Promise<boolean>>()
 	private reauthenticationPromise: Promise<void> | null = null
 	private reauthenticationFromInstance: AxiosInstance | null = null
 
@@ -88,6 +91,7 @@ export class SessionManager {
 		}
 
 		this.siteLedStates.clear()
+		this.siteLedRequests.clear()
 		this.axiosInstance = instance
 		this.log.debug(`[Session] Authentication successful for host "${this.host}". API type: ${apiType}`)
 		await this.loadSites()
@@ -179,16 +183,57 @@ export class SessionManager {
 	async getSiteLedEnabled(site: string): Promise<boolean> {
 		const cached = this.siteLedStates.get(site)
 		if (cached && cached.expires > Date.now()) {
+			if (cached.value === undefined) {
+				throw new UnifiSiteLedUnavailableError()
+			}
 			return cached.value
 		}
-		const response = await this.request({ method: 'get', url: this.apiHelper.getSettingsEndpoint(site) })
-		const settings = response.data?.data
-		const management = Array.isArray(settings) ? settings.find(setting => setting.key === 'mgmt') : undefined
-		if (response.data?.meta?.rc !== 'ok' || typeof management?.led_enabled !== 'boolean') {
-			throw new UnifiApiError('Site LED setting is unavailable.')
+		const existing = this.siteLedRequests.get(site)
+		if (existing) {
+			return existing
 		}
-		this.siteLedStates.set(site, { value: management.led_enabled, expires: Date.now() + 30_000 })
-		return management.led_enabled
+
+		const pending = this.readSiteLedSetting(site).then(value => {
+			if (this.siteLedRequests.get(site) === pending) {
+				this.siteLedStates.set(site, { value, expires: Date.now() + SITE_LED_CACHE_MS })
+				if (value === undefined && (!cached || cached.value !== undefined)) {
+					this.log.warn(`[Site] Site LED setting is unavailable for "${site}".`)
+				}
+			}
+			if (value === undefined) {
+				throw new UnifiSiteLedUnavailableError()
+			}
+			return value
+		}).finally(() => {
+			if (this.siteLedRequests.get(site) === pending) {
+				this.siteLedRequests.delete(site)
+			}
+		})
+		this.siteLedRequests.set(site, pending)
+		return pending
+	}
+
+	private async readSiteLedSetting(site: string): Promise<boolean | undefined> {
+		for (const route of ['get', 'rest'] as const) {
+			let response: AxiosResponse<unknown>
+			try {
+				response = await this.request({ method: 'get', url: this.apiHelper.getSettingsEndpoint(site, route) })
+			} catch (error) {
+				const cause = error instanceof UnifiApiError ? error.cause : error
+				if (Axios.isAxiosError(cause) && [404, 405].includes(cause.response?.status ?? 0)) {
+					continue
+				}
+				throw error
+			}
+			if (!isUnifiApiResponse<{ key?: unknown; led_enabled?: unknown }>(response.data) || response.data.meta?.rc !== 'ok') {
+				return undefined
+			}
+			const enabled = response.data.data.find(setting => setting?.key === 'mgmt')?.led_enabled
+			if (typeof enabled === 'boolean') {
+				return enabled
+			}
+		}
+		return undefined
 	}
 
 	getApiHelper(): UnifiApiHelper {

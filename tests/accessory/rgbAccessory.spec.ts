@@ -3,6 +3,7 @@ import * as hap from 'hap-nodejs'
 import { device, fixture } from '../fixtures/ledAccessory.js'
 import * as capabilities from '../../src/accessory/ledCapabilities.js'
 import { UnifiApiType } from '../../src/api/unifiApiHelper.js'
+import { UnifiSiteLedUnavailableError } from '../../src/models/unifiTypes.js'
 import { restoreAccessory, removeAccessory } from '../../src/accessory/accessoryFactory.js'
 
 async function flush(promise: Promise<unknown>) {
@@ -349,6 +350,18 @@ describe('RGB accessory controls', () => {
 		expect((await result)[0].status).toBe('rejected')
 		expect(f.cache.getDeviceById(device._id)?.version).toBe('2')
 		expect(f.platform.sessionManager.request).not.toHaveBeenCalled()
+	})
+
+	it('keeps colour and brightness available when inherited power is unknown', async () => {
+		const f = fixture({ led_override: 'default' })
+		await f.control.getOn()
+		f.platform.sessionManager.getSiteLedEnabled.mockRejectedValue(new UnifiSiteLedUnavailableError())
+		await expect(f.light.getCharacteristic(hap.Characteristic.On).handleGetRequest())
+			.rejects.toBe(hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE)
+		expect(f.light.getCharacteristic(hap.Characteristic.Hue).statusCode).toBe(0)
+		expect(f.light.getCharacteristic(hap.Characteristic.Brightness).statusCode).toBe(0)
+		expect(await f.control.getBrightness()).toBe(75)
+		expect(f.platform.log.error).not.toHaveBeenCalled()
 	})
 
 	it('keeps a delayed inherited On read valid when only RGB brightness changed', async () => {

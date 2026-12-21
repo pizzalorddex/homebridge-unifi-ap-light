@@ -92,6 +92,50 @@ describe('Controller login throttling', () => {
 })
 
 describe('Inherited site LED state', () => {
+	it.each([UnifiApiType.SelfHosted, UnifiApiType.UnifiOS])('uses a read-only fallback for missing management settings: %s', async type => {
+		const session = new SessionManager('example.invalid', 'synthetic', 'synthetic', log as any)
+		session.getApiHelper().setApiType(type)
+		const request = vi.spyOn(session, 'request')
+			.mockResolvedValueOnce({ data: { meta: { rc: 'ok' }, data: [null, { key: 'mgmt' }] } } as any)
+			.mockResolvedValueOnce({ data: { meta: { rc: 'ok' }, data: [{ key: 'mgmt', led_enabled: false }] } } as any)
+		expect(await Promise.all([session.getSiteLedEnabled('other'), session.getSiteLedEnabled('other')])).toEqual([false, false])
+		const prefix = type === UnifiApiType.UnifiOS ? '/proxy/network' : ''
+		expect(request.mock.calls.map(([config]) => config)).toEqual([
+			{ method: 'get', url: `${prefix}/api/s/other/get/setting` },
+			{ method: 'get', url: `${prefix}/api/s/other/rest/setting` },
+		])
+	})
+
+	it('tries the other route after a missing endpoint and propagates a permission error', async () => {
+		const session = new SessionManager('example.invalid', 'synthetic', 'synthetic', log as any)
+		const missing = new AxiosError('Not found', undefined, undefined, undefined, { status: 404 } as any)
+		const forbidden = new AxiosError('Forbidden', undefined, undefined, undefined, { status: 403 } as any)
+		const request = vi.spyOn(session, 'request')
+			.mockRejectedValueOnce(missing)
+			.mockRejectedValueOnce(forbidden)
+		await expect(session.getSiteLedEnabled('default')).rejects.toBe(forbidden)
+		expect(request).toHaveBeenCalledTimes(2)
+		request.mockClear().mockRejectedValue(forbidden)
+		await expect(session.getSiteLedEnabled('default')).rejects.toBe(forbidden)
+		expect(request).toHaveBeenCalledOnce()
+	})
+
+	it('limits repeated unavailable reads and logs, then recovers when the setting appears', async () => {
+		vi.useFakeTimers()
+		const warn = vi.fn()
+		const session = new SessionManager('example.invalid', 'synthetic', 'synthetic', { ...log, warn } as any)
+		const request = vi.spyOn(session, 'request').mockResolvedValue({ data: { meta: { rc: 'ok' }, data: [] } } as any)
+		await expect(session.getSiteLedEnabled('default')).rejects.toThrow('unavailable')
+		await expect(session.getSiteLedEnabled('default')).rejects.toThrow('unavailable')
+		expect(request).toHaveBeenCalledTimes(2)
+		await vi.advanceTimersByTimeAsync(30_001)
+		await expect(session.getSiteLedEnabled('default')).rejects.toThrow('unavailable')
+		expect(warn).toHaveBeenCalledOnce()
+		request.mockResolvedValue({ data: { meta: { rc: 'ok' }, data: [{ key: 'mgmt', led_enabled: true }] } } as any)
+		await vi.advanceTimersByTimeAsync(30_001)
+		await expect(session.getSiteLedEnabled('default')).resolves.toBe(true)
+	})
+
 	it.each([UnifiApiType.SelfHosted, UnifiApiType.UnifiOS])('uses the correct settings route and refreshes its bounded cache: %s', async type => {
 		vi.useFakeTimers()
 		const session = new SessionManager('example.invalid', 'synthetic', 'synthetic', log as any)

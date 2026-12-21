@@ -1,5 +1,5 @@
 import { Service, PlatformAccessory, CharacteristicValue } from 'homebridge'
-import { UnifiDevice } from '../models/unifiTypes.js'
+import { UnifiDevice, UnifiSiteLedUnavailableError } from '../models/unifiTypes.js'
 import { markAccessoryNotResponding, errorHandler } from '../utils/errorHandler.js'
 import type { UnifiAPLight } from '../platform.js'
 import { hasBrightnessLedCapability, hasRgbLedCapability } from './ledCapabilities.js'
@@ -306,8 +306,14 @@ export class UniFiAP {
 			}
 			throw new Error('LED state is unavailable')
 		} catch (error) {
-			errorHandler(this.platform.log, error, { endpoint: 'getOn' })
-			markAccessoryNotResponding(this.platform, this.accessory)
+			if (!this.stopped) {
+				if (error instanceof UnifiSiteLedUnavailableError) {
+					this.service.updateCharacteristic(this.platform.Characteristic.On, new Error('Not Responding'))
+				} else {
+					errorHandler(this.platform.log, error, { endpoint: 'getOn' })
+					markAccessoryNotResponding(this.platform, this.accessory)
+				}
+			}
 			throw new Error('Not Responding')
 		}
 	}

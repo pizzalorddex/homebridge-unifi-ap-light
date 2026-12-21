@@ -104,9 +104,9 @@ export class UnifiApiHelper {
 		}
 	}
 
-	getSettingsEndpoint(site: string): string {
+	getSettingsEndpoint(site: string, route: 'get' | 'rest' = 'get'): string {
 		const prefix = this.apiType === UnifiApiType.UnifiOS ? '/proxy/network' : ''
-		return `${prefix}/api/s/${site}/get/setting`
+		return `${prefix}/api/s/${site}/${route}/setting`
 	}
 
 	getSitesEndpoint(): string {
