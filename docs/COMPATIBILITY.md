@@ -31,9 +31,11 @@ similar name or a saved brightness field. Firmware changes may affect behavior.
 ## RGB prerelease scope
 
 The RGB controls have automated HomeKit, request-routing, conversion, batching
-and failure tests. Physical E7 colour and brightness behavior has not yet been
-verified for this prerelease. The controller capability flag is used by other
-UniFi integrations; it is not a guarantee for every model or firmware version.
+and failure tests. A contributor reported working physical on/off, colour and
+brightness on an E7 running firmware 8.8.16 with plugin 1.6.0-alpha.2. The test
+used a UDM Pro Max with UniFi OS 6.0.19 and Network 11.1.61, Homebridge 2.6.0,
+and Node.js 22.23.4. Changes took about five seconds on that setup.
+[E7 hardware report](https://github.com/pizzalorddex/homebridge-unifi-ap-light/issues/7#issuecomment-7895003162)
 
 RGB requires an explicit `enableRgb` opt-in and a supported AP capability.
 The same local device update endpoint carries `led_override_color` and

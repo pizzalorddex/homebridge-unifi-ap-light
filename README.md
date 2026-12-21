@@ -117,10 +117,10 @@ is separate.
 Capabilities come from normal discovery; there are no extra capability API
 requests. Firmware or capability changes are picked up during normal refreshes.
 
-RGB hardware behavior is awaiting owner confirmation. See
-[compatibility notes](docs/COMPATIBILITY.md) before trying it. Include the
-plugin, AP firmware, controller and Homebridge versions when reporting results;
-remove identifying data from logs.
+An E7 owner confirmed physical colour, brightness and on/off control with
+1.6.0-alpha.2. See the [compatibility notes](docs/COMPATIBILITY.md) for the
+tested versions. Include the plugin, AP firmware, controller and Homebridge
+versions when reporting results, and remove identifying data from logs.
 
 To return to stable, disable **Enable RGB controls** and **Enable brightness
 controls**, then restart the child bridge first. This removes the optional characteristics without changing

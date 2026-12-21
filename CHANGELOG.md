@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.6.0-alpha.3] - 2026-12-21
+
+- Report cached lights as unavailable until discovery confirms their access point.
+- Try an alternate site settings route when UniFi omits the inherited LED setting.
+
 ## [1.6.0-alpha.2] - 2026-10-16
 
 - Add optional brightness-only controls for U7 Pro without exposing colour controls.
