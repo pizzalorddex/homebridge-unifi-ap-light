@@ -119,7 +119,7 @@ export class UniFiAP {
 			}
 			// A refresh may finish while the write is in flight. Preserve its metadata.
 			const latest = this.platform.getDeviceCache().getDeviceById(device._id)
-			if (latest && latest.site === device.site) {
+			if (!this.stopped && latest && latest.site === device.site) {
 				this.accessPoint = latest.type === 'udm'
 					? { ...latest, ledSettings: { ...latest.ledSettings, enabled } }
 					: { ...latest, led_override: enabled ? 'on' : 'off' }
@@ -128,8 +128,10 @@ export class UniFiAP {
 			this.platform.log.debug(`[Accessory] Controller accepted LED update for ${device.name}.`)
 		} catch (error) {
 			errorHandler(this.platform.log, error, { endpoint: 'setOn' })
-			markAccessoryNotResponding(this.platform, this.accessory)
-			this.platform.getDeviceCache().removeDevice(this.accessPoint._id)
+			if (!this.stopped) {
+				markAccessoryNotResponding(this.platform, this.accessory)
+				this.platform.getDeviceCache().removeDevice(this.accessPoint._id)
+			}
 			throw new Error('Not Responding')
 		}
 	}

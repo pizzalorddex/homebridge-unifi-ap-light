@@ -5,7 +5,7 @@ import { SessionManager } from './utils/sessionManager.js'
 import { RecoveryManager } from './platform/recoveryManager.js'
 import { discoverDevices } from './platform/discovery.js'
 import { errorHandler } from './utils/errorHandler.js'
-import { stopAccessoryControls } from './accessory/accessoryFactory.js'
+import { stopAccessoryControls, suspendAccessory } from './accessory/accessoryFactory.js'
 
 export class UnifiAPLight implements DynamicPlatformPlugin {
 	public config: UnifiAPLightConfig
@@ -94,6 +94,7 @@ export class UnifiAPLight implements DynamicPlatformPlugin {
 	}
 
 	configureAccessory(accessory: PlatformAccessory): void {
+		suspendAccessory(this, accessory)
 		this.log.info(`[Cache Restore] Registered cached accessory with Homebridge: ${accessory.displayName} (id: ${accessory.context.accessPoint?._id}, site: ${accessory.context.accessPoint?.site ?? 'unknown'})`)
 		this._accessories.push(accessory)
 	}

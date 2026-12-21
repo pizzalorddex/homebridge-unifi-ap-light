@@ -1,7 +1,7 @@
 import type { UnifiAPLight } from '../platform.js'
 import { getAccessPoints } from '../unifi.js'
 import { errorHandler, markAccessoryNotResponding } from '../utils/errorHandler.js'
-import { restoreAccessory, removeAccessory, createAndRegisterAccessory } from '../accessory/accessoryFactory.js'
+import { restoreAccessory, removeAccessory, createAndRegisterAccessory, suspendAccessory } from '../accessory/accessoryFactory.js'
 import { filterRelevantAps } from '../utils/apFilter.js'
 
 /** Syncs the configured UniFi access points with Homebridge. */
@@ -35,6 +35,10 @@ export async function discoverDevices(platform: UnifiAPLight, authenticate = tru
 		}
 		if (!resolvedSites.length) {
 			platform.log.error('[Discovery] No valid sites resolved. Aborting discovery.')
+			platform.getDeviceCache().clear()
+			for (const accessory of platform.accessories) {
+				suspendAccessory(platform, accessory)
+			}
 			return
 		}
 
@@ -72,8 +76,10 @@ export async function discoverDevices(platform: UnifiAPLight, authenticate = tru
 			platform.log.warn('[Discovery] No relevant access points discovered. Check your site configuration, include/exclude settings, and permissions.')
 		}
 
+		const discovered = new Set<string>()
 		for (const accessPoint of relevantAps) {
 			const uuid = platform.api.hap.uuid.generate(accessPoint._id)
+			discovered.add(uuid)
 			const isIncluded = includeIds?.length ? includeIds.includes(accessPoint._id) : true
 			const isExcluded = excludeIds?.includes(accessPoint._id) || false
 			const existingAccessory = platform.accessories.find(acc => acc.UUID === uuid)
@@ -103,6 +109,11 @@ export async function discoverDevices(platform: UnifiAPLight, authenticate = tru
 				if (id && !includeIds.includes(id)) {
 					removeAccessory(platform, accessory)
 				}
+			}
+		}
+		for (const accessory of platform.accessories) {
+			if (!discovered.has(accessory.UUID)) {
+				suspendAccessory(platform, accessory)
 			}
 		}
 	} catch (err: unknown) {

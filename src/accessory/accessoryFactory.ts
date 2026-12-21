@@ -3,6 +3,7 @@ import type { UnifiAPLight } from '../platform.js'
 import type { PlatformAccessory } from 'homebridge'
 import type { UnifiDevice } from '../models/unifiTypes.js'
 import { PLATFORM_NAME, PLUGIN_NAME } from '../settings.js'
+import { markAccessoryNotResponding } from '../utils/errorHandler.js'
 
 const controls = new WeakMap<PlatformAccessory, UniFiAP>()
 
@@ -19,6 +20,25 @@ export function stopAccessoryControls(platform: UnifiAPLight): void {
 	for (const accessory of platform.accessories) {
 		controls.get(accessory)?.shutdown()
 	}
+}
+
+export function suspendAccessory(platform: UnifiAPLight, accessory: PlatformAccessory): void {
+	controls.get(accessory)?.shutdown()
+	controls.delete(accessory)
+	const service = accessory.getService(platform.Service.Lightbulb)
+	if (!service) {
+		return
+	}
+
+	const unavailable = () => { throw new Error('Not Responding') }
+	const { On, Hue, Saturation, Brightness } = platform.Characteristic
+	service.getCharacteristic(On).onGet(unavailable).onSet(unavailable)
+	for (const type of [Hue, Saturation, Brightness]) {
+		if (service.testCharacteristic?.(type)) {
+			service.getCharacteristic(type).onGet(unavailable).onSet(unavailable)
+		}
+	}
+	markAccessoryNotResponding(platform, accessory)
 }
 
 export function createAndRegisterAccessory(platform: UnifiAPLight, accessPoint: UnifiDevice, uuid: string): PlatformAccessory {

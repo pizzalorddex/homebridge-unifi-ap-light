@@ -7,6 +7,7 @@ let markAccessoryNotResponding: any
 const restoreAccessory = mockRestoreAccessory
 const removeAccessory = mockRemoveAccessory
 const createAndRegisterAccessory = mockCreateAndRegisterAccessory
+const suspendAccessory = vi.fn()
 
 vi.mock('../../src/unifi', () => ({
 	getAccessPoints: (...args: any[]) => getAccessPoints(...args)
@@ -22,6 +23,7 @@ vi.mock('../../src/accessory/accessoryFactory', () => ({
 	restoreAccessory: (...args: any[]) => restoreAccessory(...args),
 	removeAccessory: (...args: any[]) => removeAccessory(...args),
 	createAndRegisterAccessory: (...args: any[]) => createAndRegisterAccessory(...args),
+	suspendAccessory: (...args: any[]) => suspendAccessory(...args),
 }))
 
 import { discoverDevices } from '../../src/platform/discovery.js'
@@ -66,6 +68,7 @@ describe('discoverDevices', () => {
 		restoreAccessory.mockClear()
 		removeAccessory.mockClear()
 		createAndRegisterAccessory.mockClear()
+		suspendAccessory.mockClear()
 	})
 
 	describe('normal operation', () => {
@@ -124,6 +127,8 @@ describe('discoverDevices', () => {
 			platform.sessionManager.getSiteName = vi.fn(() => undefined)
 			await discoverDevices(platform)
 			expect(platform.log.error).toHaveBeenCalledWith('[Discovery] No valid sites resolved. Aborting discovery.')
+			expect(clear).toHaveBeenCalledOnce()
+			expect(suspendAccessory).toHaveBeenCalledTimes(platform.accessories.length)
 		})
 
 		it('should log warning if no access points discovered', async () => {
