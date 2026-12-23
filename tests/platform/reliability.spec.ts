@@ -8,9 +8,9 @@ const ap = { _id: 'synthetic-ap', mac: '00:00:00:00:00:00', site: 'default', typ
 	model: 'Test', name: 'Test AP', serial: 'synthetic', version: '1', led_override: 'off', state: 1 }
 class TestAccessory extends hap.Accessory { context: any = {} }
 
-function fixture() {
+function fixture(hapApi = hap, platformAccessory = TestAccessory) {
 	const callbacks = new Map<string, () => void>()
-	const api = { hap, platformAccessory: TestAccessory, on: (event: string, fn: () => void) => callbacks.set(event, fn),
+	const api = { hap: hapApi, platformAccessory, on: (event: string, fn: () => void) => callbacks.set(event, fn),
 		registerPlatformAccessories: vi.fn(), unregisterPlatformAccessories: vi.fn(), updatePlatformAccessories: vi.fn() }
 	const platform = new UnifiAPLight(mockLogger as any, { platform: 'UnifiAPLight', name: 'Test',
 		host: 'example.invalid', username: 'synthetic', password: 'synthetic', refreshIntervalMinutes: 1 }, api as any)
@@ -101,6 +101,41 @@ describe('Controller recovery with real HomeKit services', () => {
 		await f.platform.refreshDeviceCache()
 		expect(f.platform.accessories[0]).toBe(original)
 		expect(await on.handleGetRequest()).toBe(true)
+	})
+
+	it('keeps a UniFi rename after a Homebridge cache reload without re-registering the light', async () => {
+		const bridgeModule = new URL('./api.js', import.meta.resolve('homebridge'))
+		const { HomebridgeAPI } = await import(bridgeModule.href)
+		const bridge = new HomebridgeAPI()
+		const f = fixture(bridge.hap, bridge.platformAccessory)
+		const { Service, Characteristic } = bridge.hap
+		const original = new bridge.platformAccessory(ap.name, bridge.hap.uuid.generate(ap._id))
+		original._associatedPlugin = 'homebridge-unifi-ap-light'
+		original._associatedPlatform = 'UnifiAPLight'
+		original.context.accessPoint = { ...ap }
+		const light = original.addService(Service.Lightbulb, ap.name)
+		f.platform.configureAccessory(original)
+		f.online(true)
+		await f.platform.discoverDevices()
+
+		const name = 'Renamed AP'
+		f.devices([{ ...ap, name }])
+		await f.platform.refreshDeviceCache()
+
+		expect(f.api.updatePlatformAccessories).toHaveBeenLastCalledWith([original])
+		expect(f.api.registerPlatformAccessories).not.toHaveBeenCalled()
+		expect(f.api.unregisterPlatformAccessories).not.toHaveBeenCalled()
+		expect(original.getService(Service.Lightbulb)).toBe(light)
+		expect(original.displayName).toBe(name)
+		expect(light.getCharacteristic(Characteristic.Name).value).toBe(name)
+		expect(await light.getCharacteristic(Characteristic.On).handleGetRequest()).toBe(false)
+
+		const saved = JSON.parse(JSON.stringify(bridge.platformAccessory.serialize(original)))
+		const restored = bridge.platformAccessory.deserialize(saved)
+		expect(restored.UUID).toBe(original.UUID)
+		expect(restored.displayName).toBe(name)
+		expect(restored.getService(Service.AccessoryInformation).getCharacteristic(Characteristic.Name).value).toBe(name)
+		expect(restored.getService(Service.Lightbulb).getCharacteristic(Characteristic.Name).value).toBe(name)
 	})
 
 	it('recovers an outage and adds newly discovered APs without duplicates', async () => {

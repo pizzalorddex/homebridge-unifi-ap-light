@@ -47,8 +47,23 @@ export class UniFiAP {
 			this.accessory.context.accessPoint = this.accessPoint
 		}
 
+		const name = this.accessPoint.name
+		const hasName = typeof name === 'string' && name.trim() !== ''
+		if (hasName && this.accessory.displayName !== name) {
+			if (typeof this.accessory.updateDisplayName === 'function') {
+				this.accessory.updateDisplayName(name)
+			} else if (this.accessory._associatedHAPAccessory) {
+				// Early Homebridge 1 serializes the underlying HAP accessory's name.
+				this.accessory.displayName = name
+				this.accessory._associatedHAPAccessory.displayName = name
+			}
+		}
+
 		const accessoryInformationService = this.accessory.getService(this.platform.Service.AccessoryInformation)
 		if (accessoryInformationService) {
+			if (hasName) {
+				accessoryInformationService.setCharacteristic(this.platform.Characteristic.Name, name)
+			}
 			accessoryInformationService
 				.setCharacteristic(this.platform.Characteristic.Manufacturer, 'Ubiquiti')
 				.setCharacteristic(this.platform.Characteristic.Model, this.accessPoint.model)
@@ -57,9 +72,9 @@ export class UniFiAP {
 		} else {
 			this.platform.log.warn(`[Accessory] Accessory Information Service not found for ${this.accessPoint.name} (${this.accessPoint._id})`)
 		}
-
-
-		this.service.setCharacteristic(this.platform.Characteristic.Name, this.accessPoint.name)
+		if (hasName) {
+			this.service.setCharacteristic(this.platform.Characteristic.Name, name)
+		}
 		this.configureLedControls()
 
 		this.service.getCharacteristic(this.platform.Characteristic.On)
