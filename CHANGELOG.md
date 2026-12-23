@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.6.0-alpha.4] - 2026-12-23
+
+- Update cached accessory names after an AP is renamed in UniFi. Existing pairings are preserved.
+- Ignore unadopted or incomplete device entries and report when Network has no managed APs. Keep existing HomeKit accessories and avoid sending another login for this discovery result.
+- Add Node.js 26 to the supported runtime and test it with Homebridge 1 and 2.
+- Update Axios, its redirect dependency, and the development dependencies.
+
 ## [1.6.0-alpha.3] - 2026-12-21
 
 - Report cached lights as unavailable until discovery confirms their access point.
