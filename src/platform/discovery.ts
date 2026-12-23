@@ -1,5 +1,6 @@
 import type { UnifiAPLight } from '../platform.js'
 import { getAccessPoints } from '../unifi.js'
+import { UnifiDeviceInventoryError } from '../models/unifiTypes.js'
 import { errorHandler, markAccessoryNotResponding } from '../utils/errorHandler.js'
 import { restoreAccessory, removeAccessory, createAndRegisterAccessory, suspendAccessory } from '../accessory/accessoryFactory.js'
 import { filterRelevantAps } from '../utils/apFilter.js'
@@ -53,7 +54,7 @@ export async function discoverDevices(platform: UnifiAPLight, authenticate = tru
 		try {
 			accessPoints = await fetchDevices()
 		} catch (err) {
-			if (authenticate) {
+			if (authenticate || err instanceof UnifiDeviceInventoryError) {
 				throw err
 			}
 			await platform.sessionManager.authenticate()

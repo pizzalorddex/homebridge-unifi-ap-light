@@ -1,6 +1,6 @@
 import { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios'
 import { Logger } from 'homebridge'
-import { UnifiDevice, UnifiApiResponse, UnifiApiError } from './models/unifiTypes.js'
+import { UnifiDevice, UnifiApiResponse, UnifiApiError, UnifiDeviceInventoryError } from './models/unifiTypes.js'
 import { UnifiApiHelper } from './api/unifiApiHelper.js'
 import { filterRelevantAps } from './utils/apFilter.js'
 import { errorHandler } from './utils/errorHandler.js'
@@ -33,7 +33,7 @@ export async function getAccessPoints(
 		try {
 			const response = await request({ url: endpoint, method: 'get' })
 			if (isUnifiApiResponse<UnifiDevice>(response.data)) {
-				const devices = response.data.data.map((device: UnifiDevice) => ({
+				const devices = response.data.data.filter(device => device && typeof device === 'object').map(device => ({
 					...device,
 					site,
 				}))
@@ -65,10 +65,15 @@ export async function getAccessPoints(
 			log.warn(`[API] Error fetching devices [endpoint: ${endpoint}]`)
 		}
 	}
-	if (filterRelevantAps(allDevices).length === 0) {
+	const accessPoints = filterRelevantAps(allDevices)
+	const managed = accessPoints.filter(device => device.adopted !== false && typeof device._id === 'string' && device._id.trim() !== '')
+	if (accessPoints.length && !managed.length) {
+		throw new UnifiDeviceInventoryError('UniFi returned no managed access points with device IDs. Check device adoption in UniFi Network.')
+	}
+	if (!managed.length) {
 		throw new Error('Failed to fetch any access points from any site.')
 	}
-	return filterRelevantAps(allDevices)
+	return managed
 }
 
 export async function getDeviceByMac(

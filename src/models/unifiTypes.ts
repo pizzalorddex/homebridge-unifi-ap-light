@@ -9,7 +9,10 @@ export interface UnifiLedSettings {
 	enabled?: boolean
 }
 
+export class UnifiDeviceInventoryError extends Error {}
+
 export interface UnifiDevice {
+	adopted?: boolean
 	_id: string
 	mac: string
 	site: string

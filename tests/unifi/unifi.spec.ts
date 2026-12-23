@@ -143,6 +143,15 @@ describe('UniFi API requests', () => {
 				expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('Endpoint not found:'))
 			})
 
+			it('preserves the managed AP identity when discovery also reports unadopted APs', async () => {
+				const managed = { _id: 'managed-ap', type: 'uap', adopted: true }
+				const unadopted = { type: 'uap', adopted: false, state: 2 }
+				const request = vi.fn().mockResolvedValue({ data: { data: [unadopted, managed] } })
+				await expect(getAccessPoints(request, apiHelper, ['default'], log)).resolves.toEqual([{ ...managed, site: 'default' }])
+				request.mockResolvedValue({ data: { data: [unadopted, { type: 'uap', adopted: true }] } })
+				await expect(getAccessPoints(request, apiHelper, ['default'], log)).rejects.toThrow('Check device adoption')
+			})
+
 			it('filters only correct device types', async () => {
 				const ap = { _id: 'ap', type: 'uap', model: 'UAP', site: 'default' }
 				const udm = { _id: 'udm', type: 'udm', model: 'UDM', site: 'default' }

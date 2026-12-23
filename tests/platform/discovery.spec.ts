@@ -138,6 +138,17 @@ describe('discoverDevices', () => {
 		})
 	})
 
+	it('keeps cached accessories and avoids authentication retries for unadopted APs', async () => {
+		const { UnifiDeviceInventoryError } = await import('../../src/models/unifiTypes.js')
+		getAccessPoints.mockRejectedValue(new UnifiDeviceInventoryError('Check device adoption'))
+		const previous = [...platform.accessories]
+		await discoverDevices(platform, false)
+		expect(platform.sessionManager.authenticate).not.toHaveBeenCalled()
+		expect(platform.accessories).toEqual(previous)
+		expect(markAccessoryNotResponding).toHaveBeenCalledTimes(previous.length)
+		expect(clear).toHaveBeenCalledOnce()
+	})
+
 	describe('error handling', () => {
 		it('handles authentication failure (UnifiAuthError)', async () => {
 			const unifiTypesMod = await import('../../src/models/unifiTypes.js')
