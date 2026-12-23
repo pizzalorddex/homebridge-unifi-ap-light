@@ -3,6 +3,7 @@ import { Service, Characteristic, uuid } from 'hap-nodejs'
 import { UniFiAP } from '../../src/accessory/platformAccessory.js'
 import { DeviceCache } from '../../src/cache/deviceCache.js'
 import { UnifiApiHelper, UnifiApiType } from '../../src/api/unifiApiHelper.js'
+import { UnifiSiteLedUnavailableError } from '../../src/models/unifiTypes.js'
 import { resetErrorState } from '../../src/utils/errorLogManager.js'
 import { mockLogger } from '../fixtures/homebridgeMocks.js'
 
@@ -117,10 +118,19 @@ describe('UniFiAP HomeKit behavior', () => {
 		expect(f.platform.sessionManager.getSiteLedEnabled).not.toHaveBeenCalled()
 	})
 
-	it('reports unknown inherited state as unavailable', async () => {
+	it('reports unknown inherited state and recovers when the user sets a device override', async () => {
 		const f = fixture({ ...device, led_override: 'default' })
-		f.platform.sessionManager.getSiteLedEnabled.mockRejectedValue(new Error('Setting unavailable'))
-		await expect(f.control.getOn()).rejects.toThrow('Not Responding')
+		const { getSiteLedEnabled, request } = f.platform.sessionManager
+		getSiteLedEnabled.mockRejectedValue(new UnifiSiteLedUnavailableError())
+		const on = f.light.getCharacteristic(Characteristic.On)
+		await expect(on.handleGetRequest()).rejects.toBe(-70402)
+		expect(request).not.toHaveBeenCalled()
+
+		await on.handleSetRequest(true, undefined)
+		getSiteLedEnabled.mockClear()
+		expect(await on.handleGetRequest()).toBe(true)
+		expect(getSiteLedEnabled).not.toHaveBeenCalled()
+		expect(request).toHaveBeenCalledOnce()
 	})
 
 	it('recovers a cache miss once, then returns the recovered state', async () => {

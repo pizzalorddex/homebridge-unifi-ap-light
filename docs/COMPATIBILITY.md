@@ -48,6 +48,12 @@ provided the protocol evidence for this feature.
 
 ## UniFi API use
 
+Some controllers omit the site-wide LED setting from their settings API. A U6
+Lite on firmware 6.7.63 with Network 11.1.61 still showed **No Response** while
+following the site setting on 1.6.0-alpha.3. Setting an explicit LED override
+restored control and survived restarts.
+[U6 Lite report](https://github.com/pizzalorddex/homebridge-unifi-ap-light/issues/7#issuecomment-7976003125)
+
 For a self-hosted Network Server, the plugin reads APs from
 `/api/s/{site}/stat/device` and updates `led_override` through
 `/api/s/{site}/rest/device/{id}`.

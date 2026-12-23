@@ -135,6 +135,9 @@ accessory identity. Then use **Manage Version** to install the stable version.
   site name reported by the controller.
 - If no APs are found, check the account permissions and connectivity from the
   Homebridge host to the controller.
+- If a light shows **No Response** and Homebridge logs `Site LED setting is
+  unavailable`, set that AP's LED explicitly to **On** or **Off** in UniFi
+  instead of following the site setting.
 - When a controller restarts or updates, the plugin reports the connection
   failure and retries. Accessories recover after the controller is available.
 
