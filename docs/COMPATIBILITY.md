@@ -4,8 +4,8 @@ The on/off functionality is tested with these versions:
 
 | Component | Version | Tested behavior |
 | --- | --- | --- |
-| Node.js | 22 and 24 | Install, build, and tests |
-| Homebridge | 1.11.4 and 2.4.0 | Plugin loading and accessory behavior |
+| Node.js | 22, 24 and 26 | Build and automated tests |
+| Homebridge | 1.11.4, 2.4.0 and 2.5.1 | Plugin loading and accessory behavior |
 | UniFi Network Server | 10.6.101 | Login, site and AP discovery, state reads, and LED control |
 | UniFi OS Server | 5.1.42 on ARM64, Network 10.6.101 | Login, discovery, LED read, and an unchanged-value LED write on a physical AP |
 

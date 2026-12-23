@@ -9,13 +9,13 @@ exclude individual devices.
 
 ## Requirements
 
-- Node.js 22.12 or later in the Node 22 line, or Node.js 24
+- Node.js 22.12 or later in the Node 22 line, Node.js 24, or Node.js 26
 - Homebridge 1.8 or later, including Homebridge 2
 - A local UniFi account with permission to read and update network devices
 
 ## Compatibility
 
-Tested with Homebridge 1.11.4 and 2.4.0 on Node.js 22 and 24, legacy UniFi
+Tested with Homebridge 1.11.4 and 2.x on Node.js 22, 24 and 26, legacy UniFi
 Network Server, and UniFi OS Server on ARM64. See the
 [compatibility notes](docs/COMPATIBILITY.md) for controller versions and test scope.
 

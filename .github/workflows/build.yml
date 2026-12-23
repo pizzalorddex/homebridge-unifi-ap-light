@@ -28,6 +28,10 @@ jobs:
             homebridge-version: 1.11.4
           - node-version: 24.x
             homebridge-version: 2.4.0
+          - node-version: 26.x
+            homebridge-version: 1.11.4
+          - node-version: 26.x
+            homebridge-version: 2.5.1
     steps:
       - uses: actions/checkout@v5
       - name: Use Node.js ${{ matrix.node-version }}
